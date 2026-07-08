@@ -378,6 +378,7 @@ const state = {
   selectedCaseId: cases[0].id,
   showApprovalModal: false,
   showChangeModal: false,
+  showDiscardModal: false,
   summarySource: null,
   viewedDocuments: new Set(),
 };
@@ -417,6 +418,7 @@ function setView(view, caseId, source = null) {
   state.view = view;
   state.showApprovalModal = false;
   state.showChangeModal = false;
+  state.showDiscardModal = false;
   state.summarySource = view === "summary" ? source : null;
   if (caseId) state.selectedCaseId = caseId;
   if ((view === "recommendation" || view === "documents") && caseId) {
@@ -455,18 +457,32 @@ function decide(decision) {
   item.decision = decision;
   item.status = "נבדק";
   state.showChangeModal = false;
+  state.showDiscardModal = false;
   state.showApprovalModal = true;
   render();
 }
 
 function openChangeModal() {
   state.showApprovalModal = false;
+  state.showDiscardModal = false;
   state.showChangeModal = true;
   render();
 }
 
 function closeChangeModal() {
   state.showChangeModal = false;
+  render();
+}
+
+function openDiscardModal() {
+  state.showApprovalModal = false;
+  state.showChangeModal = false;
+  state.showDiscardModal = true;
+  render();
+}
+
+function closeDiscardModal() {
+  state.showDiscardModal = false;
   render();
 }
 
@@ -482,6 +498,7 @@ function changeRecommendation() {
 function discardRecommendationChange() {
   const item = selectedCase();
   item.draftRecommendation = null;
+  state.showDiscardModal = false;
   if (!item.decision) {
     item.status = "בתהליך";
   }
@@ -925,7 +942,8 @@ function renderRecommendationView() {
       <div class="actions">
         ${
           hasEditedDecision
-            ? `<button class="secondary-action" data-discard-change>ביטול שינויים</button>
+            ? `<button class="secondary-action neutral-action" data-view="documents">צפייה במסמכים</button>
+               <button class="secondary-action change-action" data-discard-change>ביטול שינויים</button>
                <button class="primary-action" data-decision="${item.draftRecommendation}">אישור המלצה</button>`
             : hasViewedDocuments
             ? `<button class="secondary-action neutral-action" data-view="documents">צפייה במסמכים</button>
@@ -936,6 +954,7 @@ function renderRecommendationView() {
       </div>
       ${state.showApprovalModal ? renderApprovalModal() : ""}
       ${state.showChangeModal ? renderChangeRecommendationModal() : ""}
+      ${state.showDiscardModal ? renderDiscardChangesModal() : ""}
     </section>
   `;
 
@@ -947,9 +966,10 @@ function renderRecommendationView() {
     openChangeModal();
   });
   document.querySelector("[data-discard-change]")?.addEventListener("click", () => {
-    discardRecommendationChange();
+    openDiscardModal();
   });
   bindChangeModal();
+  bindDiscardModal();
   document.querySelector("[data-modal-summary]")?.addEventListener("click", () => setView("summary"));
   document.querySelector("[data-modal-list]")?.addEventListener("click", () => setView("list"));
 }
@@ -987,6 +1007,20 @@ function renderChangeRecommendationModal() {
   `;
 }
 
+function renderDiscardChangesModal() {
+  return `
+    <div class="modal-backdrop change-backdrop" role="presentation">
+      <section class="approval-modal change-modal" role="dialog" aria-modal="true" aria-labelledby="discard-title">
+        <h2 id="discard-title">האם אתה בטוח שאתה רוצה<br />לבטל את השינויים?</h2>
+        <div class="change-modal-actions">
+          <button class="change-cancel" data-discard-cancel>ביטול</button>
+          <button class="change-confirm" data-discard-confirm>אישור</button>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
 function renderDocumentView() {
   const item = selectedCase();
 
@@ -1001,6 +1035,7 @@ function renderDocumentView() {
       </div>
       ${state.showApprovalModal ? renderApprovalModal() : ""}
       ${state.showChangeModal ? renderChangeRecommendationModal() : ""}
+      ${state.showDiscardModal ? renderDiscardChangesModal() : ""}
     </section>
   `;
 
@@ -1088,6 +1123,11 @@ function bindNavigation() {
 function bindChangeModal() {
   document.querySelector("[data-change-cancel]")?.addEventListener("click", closeChangeModal);
   document.querySelector("[data-change-confirm]")?.addEventListener("click", changeRecommendation);
+}
+
+function bindDiscardModal() {
+  document.querySelector("[data-discard-cancel]")?.addEventListener("click", closeDiscardModal);
+  document.querySelector("[data-discard-confirm]")?.addEventListener("click", discardRecommendationChange);
 }
 
 function render() {
